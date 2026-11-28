@@ -31,7 +31,7 @@ struct stinger_info {
 	float transition_b_mul;
 	bool transitioning;
 	bool transition_point_is_frame;
-	int monitoring_type;
+	bool monitoring;
 	enum fade_style fade_style;
 
 	bool track_matte_enabled;
@@ -138,8 +138,12 @@ static void stinger_update(void *data, obs_data_t *settings)
 		obs_source_set_muted(s->matte_source, true);
 	}
 
-	s->monitoring_type = (int)obs_data_get_int(settings, "audio_monitoring");
-	obs_source_set_monitoring_type(s->media_source, s->monitoring_type);
+	// OBS 33 replaced the monitoring type list with an on/off toggle; carry over pre-1.1 settings
+	if (!obs_data_has_user_value(settings, "enable_monitoring") &&
+	    obs_data_get_int(settings, "audio_monitoring") != OBS_MONITORING_TYPE_NONE)
+		obs_data_set_bool(settings, "enable_monitoring", true);
+	s->monitoring = obs_data_get_bool(settings, "enable_monitoring");
+	obs_source_set_monitoring_enabled(s->media_source, s->monitoring);
 	obs_source_set_volume(s->media_source, (float)obs_data_get_double(settings, "audio_volume") / 100.0f);
 
 	s->fade_style = (enum fade_style)obs_data_get_int(settings, "audio_fade_style");
@@ -736,14 +740,7 @@ static obs_properties_t *stinger_properties(void *data)
 	p = obs_properties_add_float_slider(ppts, "audio_volume", obs_module_text("AudioVolume"), 0.0, 100.0, 1.0);
 	obs_property_float_set_suffix(p, "%");
 
-	obs_property_t *monitor_list = obs_properties_add_list(ppts, "audio_monitoring",
-							       obs_module_text("AudioMonitoring"), OBS_COMBO_TYPE_LIST,
-							       OBS_COMBO_FORMAT_INT);
-	obs_property_list_add_int(monitor_list, obs_module_text("AudioMonitoring.None"), OBS_MONITORING_TYPE_NONE);
-	obs_property_list_add_int(monitor_list, obs_module_text("AudioMonitoring.MonitorOnly"),
-				  OBS_MONITORING_TYPE_MONITOR_ONLY);
-	obs_property_list_add_int(monitor_list, obs_module_text("AudioMonitoring.Both"),
-				  OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT);
+	obs_properties_add_bool(ppts, "enable_monitoring", obs_module_text("AudioMonitoring"));
 
 	// audio fade settings
 	obs_property_t *audio_fade_style = obs_properties_add_list(
