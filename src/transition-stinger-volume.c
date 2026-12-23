@@ -143,7 +143,12 @@ static void stinger_update(void *data, obs_data_t *settings)
 	    obs_data_get_int(settings, "audio_monitoring") != OBS_MONITORING_TYPE_NONE)
 		obs_data_set_bool(settings, "enable_monitoring", true);
 	s->monitoring = obs_data_get_bool(settings, "enable_monitoring");
+#if LIBOBS_API_VER >= MAKE_SEMANTIC_VERSION(33, 0, 0)
 	obs_source_set_monitoring_enabled(s->media_source, s->monitoring);
+#else
+	obs_source_set_monitoring_type(s->media_source, s->monitoring ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT
+								      : OBS_MONITORING_TYPE_NONE);
+#endif
 	obs_source_set_volume(s->media_source, (float)obs_data_get_double(settings, "audio_volume") / 100.0f);
 
 	s->fade_style = (enum fade_style)obs_data_get_int(settings, "audio_fade_style");
